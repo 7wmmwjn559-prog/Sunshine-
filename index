@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <!-- X (Twitter) Cards OGP -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="池袋噴水広場 リリイベ整理券ガチャ & 場所取りシミュレーター">
+    <meta name="twitter:description" content="あなたの運試しとリアルな視界を体験！サンシャイン噴水広場でのイベントシミュレーション (非公式ファンメイド)">
+    <!-- OGP画像の設定: ファイル名ogp-card.pngを同じ場所に置いてください -->
+    <meta name="twitter:image" content="https://ikebukuro-fountain-sim.github.io/ogp-card.png">
+    <meta name="twitter:site" content="@your_account"> <!-- 必要に応じて変更 -->
+    <title>池袋噴水広場 リリイベ整理券ガチャ & 場所取りシミュレーター</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --text-color: #e0e0e0;
+            --accent-color: #ff4081;
+            --panel-bg: #1e1e1e;
+            --border-color: #333;
+            --font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            --ticket-bg: #f5f5dc; /* ベージュ */
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-family);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+        }
+
+        #app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+        }
+
+        /* Header */
+        header {
+            background-color: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        header span {
+            font-size: 12px;
+            color: #888;
+        }
+
+        /* Main Content Area */
+        #main-stage {
+            flex: 1;
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .step-panel {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            box-sizing: border-box;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        .step-panel.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        /* UI Elements */
+        .btn {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            margin-top: 20px;
+        }
+
+        .btn:hover {
+            background-color: #e91e63;
+        }
+
+        .btn-secondary {
+            background-color: #555;
+        }
+        .btn-secondary:hover {
+            background-color: #666;
+        }
+
+        /* Cards & Forms */
+        .card {
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            padding: 30px;
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            border: 1px solid var(--border-color);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #aaa;
+        }
+
+        select {
+            width: 100%;
+            padding: 10px;
+            background-color: #333;
+            color: white;
+            border: 1px solid #444;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+
+        /* Ticket View (STEP 2) */
+        #ticket-container {
+            position: relative;
+            width: 300px;
+            height: 420px;
+            perspective: 1000px;
+            cursor: grab;
+        }
+        #ticket-container.grabbing {
+            cursor: grabbing;
+        }
+
+        #ticket-card {
+            width: 100%;
+            height: 100%;
+            background-color: var(--ticket-bg);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.1s ease-out; /* For smooth spring back */
+            border: 1px solid #ccc;
+        }
+
+        /* Ticket Face */
+        .ticket-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        /* Ticket Back (where number is) */
+        .ticket-back {
+            background-color: var(--ticket-bg);
+            transform: rotateY(180deg);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            color: #333;
+        }
+
+        .ticket-header {
+            background-color: #111;
+            color: white;
+            padding: 10px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 14px;
+            margin: -20px -20px 10px -20px;
+        }
+        
+        .ticket-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .ticket-subtitle {
+            font-size: 11px;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 5px;
+        }
+
+        .ticket-number-box {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #333;
+            border-radius: 8px;
+            margin: 10px 0;
+            position: relative;
+        }
+
+        .ticket-number-label {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .ticket-number {
+            font-size: 80px;
+            font-weight: 900;
+            line-height: 1;
+        }
+
+        .ticket-footer {
+            background-color: #111;
+            color: white;
+            font-size: 10px;
+            padding: 5px;
+            margin: 10px -20px -20px -20px;
+            text-align: center;
+        }
+
+        /* Ticket Front (what's visible first) */
+        .ticket-front {
+             background: repeating-linear-gradient(
+              45deg,
+              #e6e6da,
+              #e6e6da 10px,
+              #f5f5dc 10px,
+              #f5f5dc 20px
+            );
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #555;
+            font-weight: bold;
+            font-size: 18px;
+            border: 2px dashed #aaa;
+        }
+        
+        .ticket-front::after {
+            content: '▶ めくってください ▶';
+            position: absolute;
+            bottom: 20px;
+            font-size: 12px;
+        }
+
+        /* Luxury Effect Overlay */
+        #luxury-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: none; /* Hidden by default */
+            z-index: 10;
+        }
+        #luxury-overlay.active {
+            display: block;
+        }
+
+        /* Map View (STEP 3) */
+        #map-container {
+            width: 100%;
+            max-width: 800px;
+            height: 60vh;
+            background-color: #222;
+            border-radius: 8px;
+            position: relative;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        canvas#areaMap {
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        /* Viewport (STEP 4) */
+        #viewport-container {
+            width: 100%;
+            max-width: 800px;
+            height: 50vh;
+            background-color: black;
+            position: relative;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+
+        canvas#view3d {
+            width: 100%;
+            height: 100%;
+        }
+
+        .view-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        /* ステータス表示バー */
+        #status-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 5px 10px;
+            font-size: 12px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        /* 全体俯瞰モードのオーバーレイ */
+        #overlook-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: none;
+            flex-direction: column;
+            z-index: 200;
+            padding: 40px;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+        #overlook-overlay.active {
+            display: flex;
+        }
+
+        /* Notification */
+        #notification {
+            position: absolute;
+            top: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: var(--accent-color);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 4px;
+            font-size: 14px;
+            display: none;
+            z-index: 1000;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <header>
+            <h1>池袋噴水広場 リリイベ整理券シミュレーター</h1>
+            <span id="header-info">Ver 1.0 (非公式ファンメイド)</span>
+        </header>
+
+        <div id="notification">通知メッセージ</div>
+
+        <div id="main-stage">
+
+            <!-- STEP 1: 設定・購入 -->
+            <div id="step1" class="step-panel active">
+                <div class="card">
+                    <h2>イベント参加シミュレーション</h2>
+                    <p style="font-size: 13px; color: #aaa; margin-bottom: 20px;">
+                        CDを購入して優先エリア入場整理券をゲットしよう。<br>
+                        (本シミュレーションは非公式ファンメイドです)
+                    </p>
+                    
+                    <div class="form-group">
+                        <label>購入枚数を選択</label>
+                        <select id="purchase-type">
+                            <option value="1">シングル「タイトル未定」通常盤 (1枚 ¥1,300)</option>
+                        </select>
+                    </div>
+
+                    <button id="btn-buy" class="btn">CDを購入して抽選する</button>
+                </div>
+            </div>
+
+            <!-- STEP 2: 整理券開封 -->
+            <div id="step2" class="step-panel">
+                <p style="margin-bottom: 10px; color: #aaa; font-size: 12px;">整理券をドラッグしてめくってください</p>
+                <div id="ticket-container">
+                    <div id="ticket-card">
+                        <!-- Front (Hidden side) -->
+                        <div class="ticket-face ticket-front">
+                        </div>
+                        <!-- Back (Number side) -->
+                        <div class="ticket-face ticket-back">
+                            <div class="ticket-header">優先エリア入場整理券</div>
+                            <div class="ticket-title">リリースイベント ミニライブ</div>
+                            <div class="ticket-subtitle">会場: 池袋サンシャインシティ 噴水広場</div>
+                            <div class="ticket-number-box">
+                                <div class="ticket-number-label">入場番号</div>
+                                <div id="ticket-num-display" class="ticket-number">---</div>
+                            </div>
+                            <div class="ticket-footer">※当券1枚につき1名様がご入場いただけます。</div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 演出用オーバーレイ -->
+                <div id="luxury-overlay"></div>
+                
+                <button id="btn-to-map" class="btn" style="display: none;">次へ：観覧場所を選ぶ →</button>
+            </div>
+
+            <!-- STEP 3: 場所取りマップ -->
+            <div id="step3" class="step-panel">
+                <h2 style="margin-top: 0; font-size: 16px;">観覧場所を選んでください</h2>
+                <p style="font-size: 12px; color: #aaa; margin-bottom: 10px;">
+                    整理番号: <span id="map-ticket-num" style="color:var(--accent-color); font-weight:bold;">---</span> / 
+                    エリア: <span id="map-area-name">B1 優先エリア</span>
+                </p>
+                <div id="map-container">
+                    <canvas id="areaMap"></canvas>
+                </div>
+                <div style="font-size:11px; color:#666;">※灰色は既に埋まっている場所、緑色は選択可能な良席候補です。</div>
+                <!-- <button id="btn-to-view" class="btn">この場所からの見え方を確認</button> -->
+            </div>
+
+            <!-- STEP 4: 3D視界確認 -->
+            <div id="step4" class="step-panel">
+                <div id="viewport-container">
+                    <canvas id="view3d"></canvas>
+                    <div id="status-bar">
+                        <span id="view-location-label">B1 - 中央ブロック - 3列目</span>
+                        <span id="view-distance-label">ステージまで約8m</span>
+                    </div>
+                </div>
+                <div class="view-controls">
+                    <button id="btn-view-prev" class="btn btn-secondary">← マップに戻る</button>
+                    <button id="btn-view-overlook" class="btn">全体俯瞰モード</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- 全体俯瞰オーバーレイ -->
+    <div id="overlook-overlay">
+        <h2 style="margin-top: 0; text-align: center;">会場全体図 (3D俯瞰)</h2>
+        <div id="overlook-content" style="color: #ccc; font-size: 14px; line-height: 1.6; max-width: 600px; margin: 0 auto;">
+            <p>池袋サンシャインシティ 噴水広場の構造を再現したシミュレーターです。</p>
+            
+            <div style="border: 1px solid #444; padding: 15px; border-radius: 8px; margin: 20px 0;">
+                <h4 style="margin: 0 0 10px 0; color: white;">凡例</h4>
+                <div style="display: flex; align-items: center; margin-bottom: 5px;"><div style="width:12px; height:12px; background:red; margin-right:8px; border-radius:50%;"></div>あなた</div>
+                <div style="display: flex; align-items: center; margin-bottom: 5px;"><div style="width:12px; height:12px; background:blue; margin-right:8px; border-radius:50%;"></div>一般客</div>
+                <div style="display: flex; align-items: center; margin-bottom: 5px;"><div style="width:12px; height:12px; background:magenta; margin-right:8px; border-radius:50%;"></div>女性優先エリア</div>
+                <div style="display: flex; align-items: center;"><div style="width:12px; height:12px; background:cyan; margin-right:8px; border-radius:50%;"></div>出演者 (BEYOOOOONDS想定)</div>
+            </div>
+
+            <p>B1優先エリアの最後列は、ちょうど正面の太柱の裏側あたりまで伸びています。上層階（1F, 2F, 3F）の通路や手すりからもステージを見下ろすことができますが、場所によっては太柱や機材が視界を遮ります。</p>
+            <p>この画面ではカメラを自由に回転・ズームして位置関係を確認できます。</p>
+            
+            <button id="btn-close-overlook" class="btn" style="width: 100%; max-width: 200px; display: block; margin: 30px auto;">閉じる</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 池袋噴水広場 リリイベ整理券＆場所取りシミュレーター
+         * 完全自己完結型単一HTMLファイル (OGP対応・軽量版)
+         */
+
+        // --- Configuration & State ---
+        const CONFIG = {
+            ticketPrice: 1300,
+            maxTickets: 350,
+            priorityRows: 16, // 16列で350番まで対応
+            perRow: 23,
+            // BEYOOOOONDS メンバー想定の身長 (cm)
+            memberHeights: [151.3, 170.0, 162.0, 155.0, 168.0, 162.0, 156.5, 164.0, 156.0, 164.8, 157.0], 
+            colors: ['#E60012', '#F39800', '#FFF100', '#009944', '#0068B7', '#1d1d1d', '#E4007F', '#F26B1C', '#8FC31F', '#00A0E9', '#920783'], // メンバーカラーイメージ
+            femaleAreaCols: 9, // 前方9列
+            femaleAreaSide: '下手' // '下手' or '上手'
+        };
+
+        const gameState = {
+            step: 1,
+            ticketNumber: null,
+            purchaseQty: 0,
+            selectedSlot: null, // {r, c}
+            viewMode: 'firstPerson', // 'firstPerson', 'overlook'
+            mapZoom: 1,
+            mapPan: {x: 0, y: 0},
+            occupiedSlots: new Set(),
+            venueData: null
+        };
+
+        // --- Venue Geometry & Static Elements ---
+        function generateVenueData() {
+            const stageConfig = {
+                width: 14.0,
+                depth: 7.2,
+                height: 0.6,
+                zBack: -10.0 // ステージ奥の壁
+            };
+            // フロントラインの円弧定義 (緩やかに張り出す)
+            const stageFrontZ = (x) => {
+                const maxDepth = 7.2;
+                const minDepth = 7.7; // 両端の方が少し奥
+                const width = 14.0;
+                const normalizedX = x / (width/2); // -1 to 1
+                // 二次関数で中央を少し手前に
+                return -(maxDepth + (minDepth - maxDepth) * Math.pow(normalizedX, 2));
+            };
+
+            // 視界判定用の固定オブジェクト（柱など）
+            const obstacles = [
+                { type: 'box', x: 0, z: 7.6, y: 1.75, w: 1.0, d: 1.0, h: 3.5, name: 'B1-1F 中央太柱' }
+            ];
+
+            return { stage: stageConfig, stageFrontZ, obstacles };
+        }
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            gameState.venueData = generateVenueData();
+            setupEventListeners();
+            init3D 엔진();
+            fillInitialOccupancy();
+        });
+
+        function setStep(step) {
+            gameState.step = step;
+            document.querySelectorAll('.step-panel').forEach(el => el.classList.remove('active'));
+            document.getElementById(`step3`).classList.remove('active'); // 安全のため明示的に消す
+            document.getElementById(`step${step}`).classList.add.apply(document.getElementById(`step${step}`).classList, ['active']);
+            
+            if (step === 3) {
+                renderStep3Map();
+            }
+        }
+
+        function setupEventListeners() {
+            // STEP 1
+            document.getElementById('btn-buy').addEventListener('click', doPurchase);
+
+            // STEP 2: Ticket Interaction
+            setupTicketInteraction();
+            document.getElementById('btn-to-map').addEventListener('click', () => setStep(3));
+
+            // STEP 3
+            const mapCanvas = document.getElementById('areaMap');
+            mapCanvas.addEventListener('click', handleMapClick);
+
+            // STEP 4
+            document.getElementById('btn-view-prev').addEventListener('click', () => setStep(3));
+            document.getElementById('btn-view-overlook').addEventListener('click', toggleOverlook);
+            document.getElementById('btn-close-overlook').addEventListener('click', toggleOverlook);
+            
+            window.addEventListener('resize', () => {
+                if(gameState.step === 3) renderStep3Map();
+                if(gameState.step === 4) render3DScene();
+            });
+        }
+
+        // --- STEP 1: Purchase Logic ---
+        function doPurchase() {
+            const qty = parseInt(document.getElementById('purchase-type').value);
+            gameState.purchaseQty = qty;
+            
+            // 整理券番号抽選 (1~350)
+            // 良い番号が出やすい偏りを持たせる（正規分布に近い形で中央値を小さく）
+            let t1 = Math.floor(Math.random() * (CONFIG.maxTickets/1.5)) + 1;
+            let t2 = qty === 2 ? Math.floor(Math.random() * (CONFIG.maxTickets/1.5)) + 1 : 999;
+            gameState.ticketNumber = Math.min(t1, t2);
+
+            // UI更新
+            document.getElementById('ticket-num-display').textContent = String(gameState.ticketNumber).padStart(3, '0');
+            
+            // 演出リセット
+            resetLuxuryEffect();
+
+            setStep(2);
+            
+            // 少し遅れて「次へ」ボタンを表示（演出時間を考慮）
+            setTimeout(() => {
+                document.getElementById('btn-to-map').style.display = 'block';
+            }, gameState.ticketNumber <= 50 ? 2500 : 500); // 良番演出時は長め
+
+            if (gameState.ticketNumber <= 50) {
+                triggerLuxuryEffect(gameState.ticketNumber);
+            }
+        }
+
+        // --- STEP 2: Ticket Uncovering Logic ---
+        function setupTicketInteraction() {
+            const container = document.getElementById('ticket-container');
+            const card = document.getElementById('ticket-card');
+            let isDragging = false;
+            let startX = 0, startY = 0;
+            let currentRotationY = 0;
+
+            const startDrag = (e) => {
+                isDragging = true;
+                startX = e.clientX || e.touches[0].clientX;
+                startY = e.clientY || e.touches[0].clientY;
+                container.classList.add('grabbing');
+                // アニメーション停止
+                card.style.transition = 'none';
+            };
+
+            const onDrag = (e) => {
+                if (!isDragging) return;
+                e.preventDefault();
+                const clientX = e.clientX || e.touches[0].clientX;
+                const clientY = e.clientY || e.touches[0].clientY;
+                const deltaX = clientX - startX;
+                const deltaY = clientY - startY;
+
+                // 右方向へのドラッグで裏返す (0deg -> 180deg)
+                // カードの左側を軸に回転させるイメージで、右への移動量を回転角に変換
+                let rotationY = (deltaX / 300) * 180; // 300pxで180度回転
+                
+                // 縦方向の動きも少し加えて紙のしなりを表現（簡易的にY軸回転にブレンド）
+                let rotationX = -(deltaY / 500) * 30;
+
+                currentRotationY = Math.max(0, Math.min(180, rotationY));
+                let currentRotationX = Math.max(-30, Math.min(30, rotationX));
+
+                card.style.transform = `rotateY(${currentRotationY}deg) rotateX(${currentRotationX}deg)`;
+                
+                // 90度を超えたら裏面を表示する（CSSのbackface-visibilityで自動処理されるが、念の為）
+                if (currentRotationY > 90) {
+                    card.style.backgroundColor = 'var(--ticket-bg)';
+                } else {
+                    card.style.backgroundColor = 'var(--ticket-bg)'; // 表面のテクスチャを維持
+                }
+            };
+
+            const endDrag = () => {
+                if (!isDragging) return;
+                isDragging = false;
+                container.classList.remove('grabbing');
+                
+                // 勢いで自動的にめくりきるか、戻るか
+                card.style.transition = 'transform 0.4s ease-out';
+                if (currentRotationY > 90) {
+                    // 裏返しきった判定
+                    card.style.transform = 'rotateY(180deg)';
+                    handleFullyUncovered();
+                } else {
+                    // 戻る
+                    card.style.transform = 'rotateY(0deg)';
+                }
+            };
+
+            // Mouse Events
+            container.addEventListener('mousedown', startDrag);
+            window.addEventListener('mousemove', onDrag);
+            window.addEventListener('mouseup', endDrag);
+
+            // Touch Events
+            container.addEventListener('touchstart', startDrag, { passive: false });
+            window.addEventListener('touchmove', onDrag, { passive: false });
+            window.addEventListener('touchend', endDrag);
+        }
+
+        function handleFullyUncovered() {
+            // 番号確認後の処理。良番演出は購入時に開始済み。
+        }
+
+        // --- Luxury Effect (Pachinko-like) ---
+        function resetLuxuryEffect() {
+            const overlay = document.getElementById('luxury-overlay');
+            overlay.innerHTML = '';
+            overlay.classList.remove('active');
+            // 効果音停止処理などがあればここへ
+        }
+
+        function triggerLuxuryEffect(num) {
+            const overlay = document.getElementById('luxury-overlay');
+            overlay.classList.add('active');
+            
+            // シンプルな文字表示（番号のみ）
+            const numText = document.createElement('div');
+            numText.textContent = `No. ${String(num).padStart(3, '0')}`;
+            numText.style.cssText = `
+                position: absolute;
+                top: 50%; left: 50%;
+                transform: translate(-50%, -50%) scale(0.5);
+                font-size: 60px;
+                font-weight: 900;
+                color: ${num <= 15 ? 'gold' : 'white'};
+                text-shadow: 0 0 20px ${num <= 15 ? 'red' : 'blue'};
+                opacity: 0;
+                transition: all 0.5s ease-out;
+                z-index: 20;
+            `;
+            overlay.appendChild(numText);
+
+            // 爆発エフェクト（ div要素をJSで追加してアニメーション）
+            // ドパガキ音（擬音）を鳴らす
+            if (typeof AudioContext !== 'undefined') {
+                 const audioCtx = new AudioContext();
+                 // ごく短い矩形波の連続音（ドパガキ音）
+                 const osc = audioCtx.createOscillator();
+                 const gainNode = audioCtx.createGain();
+                 osc.type = 'square';
+                 osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+                 osc.frequency.exponentialRampToValueAtTime(110, audioCtx.currentTime + 0.3);
+                 gainNode.gain.setValueAtTime(1, audioCtx.currentTime);
+                 gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                 osc.connect(gainNode);
+                 gainNode.connect(audioCtx.destination);
+                 osc.start();
+                 osc.stop(audioCtx.currentTime + 0.5);
+            }
+
+            // 視覚効果
+            setTimeout(() => {
+                numText.style.opacity = '1';
+                numText.style.transform = 'translate(-50%, -50%) scale(1)';
+                
+                // 紙吹雪
+                for(let i=0; i<50; i++) {
+                    const confetti = document.createElement('div');
+                    const color = ['#ff4081', '#7c4dff', '#00e5ff', '#ffd700'][Math.floor(Math.random()*4)];
+                    confetti.style.cssText = `
+                        position: absolute;
+                        top: 0; left: 50%;
+                        width: 10px; height: 10px;
+                        background-color: ${color};
+                        border-radius: 2px;
+                        transform: translate(-50%, -50%);
+                        animation: fall ${0.5 + Math.random()*1}s ease-out forwards;
+                    `;
+                    overlay.appendChild(confetti);
+                }
+            }, 50);
+
+            // キーフレームアニメーションの追加
+            if(!document.getElementById('confetti-style')) {
+                const style = document.createElement('style');
+                style.id = 'confetti-style';
+                style.textContent = `
+                    @keyframes fall {
+                        0% { transform: translate(-50%, -50%) rotate(0deg); opacity: 1; }
+                        100% { transform: translate(${-150 + Math.random()*300}px, 400px) rotate(${Math.random()*360}deg); opacity: 0; }
+                    }
+                    @keyframes pulse {
+                        0% { transform: translate(-50%, -50%) scale(1); }
+                        50% { transform: translate(-50%, -50%) scale(1.1); }
+                        100% { transform: translate(-50%, -50%) scale(1); }
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+            numText.style.animation = 'pulse 0.2s infinite';
+        }
+
+        // --- STEP 3: Area Map Logic ---
+        function fillInitialOccupancy() {
+            // 予め上階や端の方を少し埋めておく (シミュレーション)
+            for (let r = 0; r < CONFIG.priorityRows; r++) {
+                for (let c = 0; c < CONFIG.perRow; c++) {
+                    // 整理番号1番の人は自動で0番ドセンへ誘導するため、そこだけは開けておく
+                    if (r === 0 && c === Math.floor(CONFIG.perRow/2)) continue;
+
+                    let occupied = false;
+                    // 上階（15, 16列目）は埋まりやすい
+                    if (r >= 14) occupied = Math.random() > 0.2;
+                    // サイドブロックも埋まりやすい
+                    else if (c < 3 || c >= CONFIG.perRow - 3) occupied = Math.random() > 0.4;
+                    // 中央は空きがち
+                    else occupied = Math.random() > 0.7;
+
+                    if (occupied) gameState.occupiedSlots.add(`${r},${c}`);
+                }
+            }
+        }
+
+        function getRecommendedSlot(ticketNum) {
+            // 整理番号に基づいて推奨席を計算
+            // 番号が若いほど中央・前方へ
+            const rowPriority = Math.min(CONFIG.priorityRows - 1, Math.floor((ticketNum - 1) / 27)); // 27人ごとに1列下がる
+            
+            // 中央からの距離に応じたコスト計算（低いほど良い）
+            let bestSlot = null;
+            let minCost = Infinity;
+
+            for (let r = 0; r < CONFIG.priorityRows; r++) {
+                // 前方席ほど優先だが、整理番号が悪いのに最前列を占有しないよう調整
+                const rowDiff = Math.abs(r - rowPriority);
+
+                for (let c = 0; c < CONFIG.perRow; c++) {
+                    const slotKey = `${r},${c}`;
+                    if (gameState.occupiedSlots.has(slotKey)) continue; // 埋まっている席はスキップ
+
+                    // 女性優先エリアの判定
+                    const isFemaleCol = (CONFIG.femaleAreaSide === '下手') ? (c < CONFIG.femaleAreaCols) : (c >= CONFIG.perRow - CONFIG.femaleAreaCols);
+                    const isFemaleRow = (r < CONFIG.femaleAreaCols);
+                    const inFemaleArea = isFemaleCol && isFemaleRow;
+
+                    let cost = 0;
+                    // 基本コスト：中央からの距離
+                    const centerDist = Math.abs(c - Math.floor(CONFIG.perRow/2));
+                    cost += centerDist * 1.2;
+                    // 行コスト：希望列との差
+                    cost += rowDiff * 3.0;
+                    // 優先エリアの人は優先エリア内へ誘導する軽いコスト補正
+                    if (ticketNum <= 150 && !inFemaleArea) cost += 5; // 仮：良番は優先エリア外を避ける
+                    
+                    // 整理番号1番は強制的に最前列中央へ
+                    if (ticketNum === 1 && r === 0 && c === Math.floor(CONFIG.perRow/2)) cost = -999;
+                    
+                    if (cost < minCost) {
+                        minCost = cost;
+                        bestSlot = {r, c};
+                    }
+                }
+            }
+            return bestSlot;
+        }
+
+        function renderStep3Map() {
+            const canvas = document.getElementById('areaMap');
+            const ctx = canvas.getContext('2d');
+            const container = canvas.parentElement;
+            
+            // DPI調整
+            const dpr = window.devicePixelRatio || 1;
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.scale(dpr, dpr);
+
+            // クリア
+            ctx.fillStyle = '#222';
+            ctx.fillRect(0, 0, width, height);
+
+            // マップ描画設定
+            const mapMargin = 40;
+            const mapWidth = width - mapMargin * 2;
+            const mapHeight = height - mapMargin * 2;
+            const slotSize = Math.min(mapWidth / CONFIG.perRow, mapHeight / CONFIG.priorityRows);
+            const startX = mapMargin + (mapWidth - slotSize * CONFIG.perRow) / 2;
+            const startY = mapMargin + (mapHeight - slotSize * CONFIG.priorityRows) / 2;
+
+            // ステージのカーブを描画（上から見た扇形）
+            ctx.fillStyle = '#444';
+            ctx.beginPath();
+            const stageTop = startY - 50;
+            const stageBottom = startY - 10;
+            ctx.moveTo(startX, stageBottom);
+            ctx.lineTo(startX, stageTop + 20);
+            // 緩やかなカーブ
+            ctx.quadraticCurveTo(startX + mapWidth/2, stageTop - 20, startX + mapWidth, stageTop + 20);
+            ctx.lineTo(startX + mapWidth, stageBottom);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.fillText('ステージ (B1)', startX + mapWidth/2, stageTop);
+
+            // 座席を描画
+            for (let r = 0; r < CONFIG.priorityRows; r++) {
+                for (let c = 0; c < CONFIG.perRow; c++) {
+                    const slotKey = `${r},${c}`;
+                    const x = startX + c * slotSize;
+                    const y = startY + r * slotSize;
+                    
+                    // 女性優先エリア判定
+                    const isFemaleCol = (CONFIG.femaleAreaSide === '下手') ? (c < CONFIG.femaleAreaCols) : (c >= CONFIG.perRow - CONFIG.femaleAreaCols);
+                    const isFemaleRow = (r < CONFIG.femaleAreaCols);
+                    const inFemaleArea = isFemaleCol && isFemaleRow;
+
+                    if (gameState.occupiedSlots.has(slotKey)) {
+                        ctx.fillStyle = '#555'; // 埋まり
+                    } else {
+                        ctx.fillStyle = inFemaleArea ? '#333' : '#444'; // 空き（優先エリアは少し色を変える）
+                        // 枠線で選択候補を示す
+                        ctx.strokeStyle = '#888';
+                        ctx.strokeRect(x + 1, y + 1, slotSize - 2, slotSize - 2);
+                    }
+                    
+                    ctx.fillRect(x + 1, y + 1, slotSize - 2, slotSize - 2);
+                    
+                    // 選択された場所
+                    if (gameState.selectedSlot && gameState.selectedSlot.r === r && gameState.selectedSlot.c === c) {
+                        ctx.fillStyle = '#ff4081';
+                        ctx.fillRect(x + 2, y + 2, slotSize - 4, slotSize - 4);
+                    }
+                }
+                // 行番号
+                ctx.fillStyle = '#888';
+                ctx.textAlign = 'right';
+                ctx.fillText(`${r+1}列`, startX - 5, startY + r * slotSize + slotSize/2 + 4);
+            }
+
+            // 推奨席をハイライト
+            const rec = getRecommendedSlot(gameState.ticketNumber);
+            if (rec && !gameState.selectedSlot) {
+                ctx.strokeStyle = '#00e5ff';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(startX + rec.c * slotSize + 3, startY + rec.r * slotSize + 3, slotSize - 6, slotSize - 6);
+                ctx.lineWidth = 1;
+            }
+            
+            // ガイドテキスト
+            ctx.fillStyle = '#00e5ff';
+            ctx.textAlign = 'center';
+            ctx.font = '12px sans-serif';
+            ctx.fillText('← あなたの整理番号からのおすすめ席 (タップして選択)', startX + mapWidth/2, startY + CONFIG.priorityRows * slotSize + 25);
+        }
+
+        function handleMapClick(e) {
+            if (gameState.step !== 3) return;
+            const canvas = e.target;
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const clickX = (e.clientX - rect.left) * scaleX;
+            const clickY = (e.clientY - rect.top) * scaleY;
+
+            // 描画設定を逆算
+            const dpr = window.devicePixelRatio || 1;
+            const width = canvas.parentElement.clientWidth;
+            const height = canvas.parentElement.clientHeight;
+            const mapMargin = 40;
+            const mapWidth = width * dpr - mapMargin * 2 * dpr;
+            const mapHeight = height * dpr - mapMargin * 2 * dpr;
+            const slotSize = Math.min(mapWidth / CONFIG.perRow, mapHeight / CONFIG.priorityRows);
+            const startX = mapMargin * dpr + (mapWidth - slotSize * CONFIG.perRow) / 2;
+            const startY = mapMargin * dpr + (mapHeight - slotSize * CONFIG.priorityRows) / 2;
+
+            // クリック座標をスロットインデックスに変換
+            const c = Math.floor((clickX - startX) / slotSize);
+            const r = Math.floor((clickY - startY) / slotSize);
+
+            if (r >= 0 && r < CONFIG.priorityRows && c >= 0 && c < CONFIG.perRow) {
+                const slotKey = `${r},${c}`;
+                if (!gameState.occupiedSlots.has(slotKey)) {
+                    gameState.selectedSlot = {r, c};
+                    renderStep3Map(); // 再描画して選択状態を反映
+                    
+                    // 即座に3D視界へ遷移
+                    setTimeout(() => {
+                        updateStep4Stats();
+                        setStep(4);
+                        render3DScene();
+                    }, 300);
+                }
+            }
+        }
+
+        // --- STEP 4: 3D Viewport Logic ---
+        function init3Dエンジン() {
+            // 簡易的な3Dレンダリング環境構築（Canvas 2D利用）
+            const canvas = document.getElementById('view3d');
+            const ctx = canvas.getContext('2d');
+        }
+
+        function updateStep4Stats() {
+            if (!gameState.selectedSlot) return;
+            const {r, c} = gameState.selectedSlot;
+            
+            const block = (c < 7) ? '下手ブロック' : (c > 15) ? '上手ブロック' : '中央ブロック';
+            document.getElementById('view-location-label').textContent = `B1 - ${block} - ${r+1}列目`;
+            
+            // 距離計算（簡易）
+            const stageDepth = 7.2;
+            const seatDepth = 0.55 * (r + 1);
+            const dist = Math.round(stageDepth + seatDepth);
+            document.getElementById('view-distance-label').textContent = `ステージまで約${dist}m`;
+        }
+
+        function render3DScene() {
+            if (!gameState.selectedSlot || !gameState.venueData) return;
+            const canvas = document.getElementById('view3d');
+            const ctx = canvas.getContext('2d');
+            const container = canvas.parentElement;
+            
+            const dpr = window.devicePixelRatio || 1;
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.scale(dpr, dpr);
+
+            // クリア
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, width, height);
+
+            const {stageFrontZ} = gameState.venueData;
+
+            // カメラ設定 (FPS視点)
+            const camera = {
+                fov: 110, // 広角気味
+                z: -(6.5 + 0.55 * gameState.selectedSlot.r), // 選択列の位置
+                x: (gameState.selectedSlot.c - CONFIG.perRow/2) * 0.53 // 選択列の横位置
+            };
+            
+            const perspective = (z, fov) => width / 2 + (x * (width/2) / Math.abs(z)) * (110/fov); // 簡易透視
+
+            // Zソート用のオブジェクト配列
+            let objects = [];
+
+            // 1. ステージと演者
+            // ステージ床面
+            objects.push({
+                type: 'poly',
+                z: -3.0,
+                color: '#333',
+                verts: [
+                    {x: -7.0, z: -2.8},
+                    {x: 7.0, z: -4.3},
+                    {x: 7.0, z: -10.0},
+                    {x: -7.0, z: -10.0}
+                ].map(v => project(v.x, 0, v.z, camera, width, height)),
+                layer: 0
+            });
+            // ステージバックパネル（黒幕）
+            objects.push({
+                type: 'poly',
+                z: -10.1,
+                color: '#111',
+                verts: [
+                    {x: -10, z: -10.0, y: 0},
+                    {x: 10, z: -10.0, y: 0},
+                    {x: 10, z: -10.0, y: 4.0},
+                    {x: -10, z: -10.0, y: 4.0}
+                ].map(v => project(v.x, v.y, v.z, camera, width, height)),
+                layer: -1
+            });
+
+            // 演者（BEYOOOOONDS 11人想定）
+            const memberBaseY = 0.6; // ステージ高さ
+            const memberSep = 12.0 / 11; // 間隔
+            for(let i=0; i<11; i++) {
+                const x = -6.0 + i * memberSep;
+                const z = stageFrontZ(x) - 0.3;
+                objects.push({
+                    type: 'person',
+                    z: z, x: x, y: memberBaseY,
+                    height: CONFIG.memberHeights[i]/100,
+                    color: CONFIG.colors[i],
+                    isPerformer: true,
+                    headColor: CONFIG.colors[i],
+                    shirtColor: 'white',
+                    skirtColor: CONFIG.colors[i]
+                });
+            }
+
+            // 2. 客席（優先エリア）
+            for (let r = 0; r < CONFIG.priorityRows; r++) {
+                for (let c = 0; c < CONFIG.perRow; c++) {
+                    const x = (c - CONFIG.perRow/2) * 0.53;
+                    const z = -3.5 - r * 0.55;
+                    const slotKey = `${r},${c}`;
+                    
+                    // 女性優先エリア判定
+                    const isFemaleCol = (CONFIG.femaleAreaSide === '下手') ? (c < CONFIG.femaleAreaCols) : (c >= CONFIG.perRow - CONFIG.femaleAreaCols);
+                    const isFemaleRow = (r < CONFIG.femaleAreaCols);
+                    const inFemaleArea = isFemaleCol && isFemaleRow;
+
+                    if (gameState.selectedSlot.r === r && gameState.selectedSlot.c === c) {
+                        // あなた
+                        objects.push({
+                            type: 'person',
+                            z: z, x: x, y: 0,
+                            height: 1.65, // 平均身長程度
+                            color: 'red', // あなたカラー
+                            isPerformer: false,
+                            headColor: '#ffcccc',
+                            shirtColor: '#ff4081'
+                        });
+                    } else if (gameState.occupiedSlots.has(slotKey)) {
+                        // 先客
+                        objects.push({
+                            type: 'person',
+                            z: z, x: x, y: 0,
+                            height: 1.68, // 平均身長程度
+                            color: 'blue',
+                            isPerformer: false,
+                            headColor: '#ddd',
+                            shirtColor: inFemaleArea ? '#ff00ff' : '#0000cc' // 女性エリア客はマゼンタ、一般は青
+                        });
+                    }
+                }
+            }
+
+            // 3. 障害物（柱）
+            gameState.venueData.obstacles.forEach(obs => {
+                if (obs.name === 'B1-1F 中央太柱' && camera.z < obs.z - obs.d/2) return; // 柱より後ろなら描画しない
+
+                const proj = project(obs.x, obs.y, obs.z, camera, width, height);
+                if(proj.screenZ > 0 && proj.screenZ < 20) {
+                    const w = obs.w * 500 / proj.screenZ;
+                    const h = obs.h * 500 / proj.screenZ;
+                    objects.push({
+                        type: 'box',
+                        z: obs.z,
+                        screenX: proj.screenX, screenY: proj.screenY, w, h,
+                        color: '#222'
+                    });
+                }
+            });
+
+            // Zソート (遠い順)
+            objects.sort((a, b) => b.z - a.z);
+
+            // 描画実行
+            objects.forEach(obj => {
+                if (obj.type === 'poly') {
+                    drawPoly(ctx, obj.verts, obj.color);
+                } else if (obj.type === 'person') {
+                    drawPerson(ctx, obj, camera, width, height);
+                } else if (obj.type === 'box') {
+                    drawBox(ctx, obj);
+                }
+            });
+
+            // 視界のガイドライン（中心線）
+            ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+            ctx.beginPath();
+            ctx.moveTo(width/2, height/2 + 20);
+            ctx.lineTo(width/2, height);
+            ctx.stroke();
+        }
+
+        // 3D投影ヘルパー
+        function project(x, y, z, camera, width, height) {
+            // カメラ空間への変換（簡易）
+            const camX = x - camera.x;
+            const camY = y - camera.y;
+            const camZ = z - camera.z;
+
+            if(camZ >= 0) return {screenX: -1000, screenY: -1000, screenZ: -1};
+
+            // 透視投影
+            const fovFactor = 450; // ズーム調整
+            const screenX = width/2 + (camX * fovFactor / camZ);
+            const screenY = height/2 + (camY * fovFactor / camZ);
+
+            return {screenX, screenY, screenZ: camZ};
+        }
+
+        function drawPoly(ctx, verts, color) {
+            if (verts.some(v => v.screenZ < 0)) return;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(verts[0].screenX, verts[0].screenY);
+            for(let i=1; i<verts.length; i++) ctx.lineTo(verts[i].screenX, verts[i].screenY);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawPerson(ctx, p, camera, width, height) {
+            // 頭と胴体の投影
+            const headProj = project(p.x, p.height, p.z, camera, width, height);
+            const baseProj = project(p.x, 0, p.z, camera, width, height);
+
+            if (headProj.screenZ < 0 && baseProj.screenZ < 0) return;
+            if (headProj.screenZ < 0) { // カメラが体の中にめり込んでいる場合
+                // 胴体だけ描画
+                 const w = 0.6 * 300 / Math.abs(baseProj.screenZ);
+                 const h = Math.max(10, baseProj.screenY - (height/2));
+                 ctx.fillStyle = p.shirtColor;
+                 ctx.fillRect(baseProj.screenX - w/2, height/2, w, h);
+                 return;
+            }
+
+            const scale = 1 / headProj.screenZ;
+            const w = 0.6 * 300 * scale;
+            const h = Math.max(10, baseProj.screenY - headProj.screenY);
+            
+            // 体（胴体）
+            ctx.fillStyle = p.shirtColor;
+            ctx.fillRect(headProj.screenX - w/2, headProj.screenY, w, h);
+            // スカート（もしあれば）
+            if(!p.isPerformer) {
+                ctx.fillStyle = p.shirtColor; // 同じ色で
+                ctx.fillRect(headProj.screenX - w*0.6, headProj.screenY + h*0.8, w*1.2, h*0.3);
+            } else {
+                // アイドル衣装想定（フリルスカート）
+                ctx.fillStyle = p.skirtColor;
+                 ctx.fillRect(headProj.screenX - w*0.6, headProj.screenY + h*0.75, w*1.2, h*0.35);
+            }
+
+            // 頭
+            const headSize = 0.25 * 300 * scale;
+            ctx.fillStyle = p.headColor;
+            ctx.beginPath();
+            ctx.arc(headProj.screenX, headProj.screenY - headSize/2, headSize/2, 0, Math.PI*2);
+            ctx.fill();
+            
+            // 簡易的な髪型シルエット（女性アイドル想定）
+            ctx.strokeStyle = '#111';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            if (p.isPerformer) {
+                // 個別の髪型シルエット反映（簡易的にバリエーション持たせる）
+                const idx = Math.floor((parseFloat(p.x)+6.0)/(12.0/11.0));
+                if(idx%3 === 0) { // ロング
+                    ctx.moveTo(headProj.screenX - headSize/2, headProj.screenY - headSize/2);
+                    ctx.lineTo(headProj.screenX - headSize/2 - w*0.1, headProj.screenY + h*0.5);
+                    ctx.stroke();
+                } else if(idx%3 === 1) { // ショートボブ
+                    ctx.arc(headProj.screenX, headProj.screenY - headSize/2, headSize/2 + 1, Math.PI, Math.PI*2);
+                    ctx.stroke();
+                } else { // ハーフアップなど
+                    ctx.arc(headProj.screenX, headProj.screenY - headSize/2, headSize/2 + 1, Math.PI, 0);
+                     ctx.stroke();
+                }
+            }
+        }
+
+        function drawBox(ctx, box) {
+            ctx.fillStyle = box.color;
+            ctx.fillRect(box.screenX - box.w/2, box.screenY - box.h, box.w, box.h);
+        }
+
+        // --- Overlook Mode Toggle ---
+        let overlookOverlay = false;
+        function toggleOverlook() {
+            overlookOverlay = !overlookOverlay;
+            const overlay = document.getElementById('overlook-overlay');
+            const viewport = document.getElementById('viewport-container');
+            
+            if(overlookOverlay) {
+                overlay.classList.add('active');
+                // 全体俯瞰シーンを描画（Canvas 2Dで）
+                renderOverlookScene();
+            } else {
+                overlay.classList.remove('active');
+                render3DScene(); // 通常視点に戻す
+            }
+        }
+
+        function renderOverlookScene() {
+             const canvas = document.getElementById('view3d'); // 同じcanvasを流用
+             const ctx = canvas.getContext('2d');
+             const container = canvas.parentElement;
+             const width = container.clientWidth;
+             const height = container.clientHeight;
+             const dpr = window.devicePixelRatio || 1;
+             canvas.width = width * dpr;
+             canvas.height = height * dpr;
+             ctx.scale(dpr, dpr);
+             ctx.fillStyle = '#000';
+             ctx.fillRect(0, 0, width, height);
+
+             // 簡易的な直交投影俯瞰図
+             const mapScale = 30; // pixels per meter
+             const offsetX = width/2;
+             const offsetY = height/2 + 50;
+
+             // ステージ
+             const {stageFrontZ} = gameState.venueData;
+             ctx.fillStyle = '#333';
+             ctx.beginPath();
+             ctx.moveTo(-7.0 * mapScale + offsetX, -3.0 * mapScale + offsetY);
+             ctx.lineTo(7.0 * mapScale + offsetX, -3.0 * mapScale + offsetY);
+             ctx.lineTo(7.0 * mapScale + offsetX, -10.0 * mapScale + offsetY);
+             ctx.lineTo(-7.0 * mapScale + offsetX, -10.0 * mapScale + offsetY);
+             ctx.closePath();
+             ctx.fill();
+
+             // 演者
+              const memberSep = 12.0 / 11;
+             for(let i=0; i<11; i++) {
+                 const x = -6.0 + i * memberSep;
+                 const z = stageFrontZ(x) - 0.5;
+                 drawDot(ctx, x * mapScale + offsetX, z * mapScale + offsetY, 6, CONFIG.colors[i]);
+             }
+
+             // 客席
+             for (let r = 0; r < CONFIG.priorityRows; r++) {
+                for (let c = 0; c < CONFIG.perRow; c++) {
+                    const x = (c - CONFIG.perRow/2) * 0.53;
+                    const z = -3.5 - r * 0.55;
+                    const slotKey = `${r},${c}`;
+                    const isFemaleCol = (CONFIG.femaleAreaSide === '下手') ? (c < CONFIG.femaleAreaCols) : (c >= CONFIG.perRow - CONFIG.femaleAreaCols);
+                    const isFemaleRow = (r < CONFIG.femaleAreaCols);
+                    const inFemaleArea = isFemaleCol && isFemaleRow;
+
+                    if (gameState.selectedSlot.r === r && gameState.selectedSlot.c === c) {
+                        drawDot(ctx, x * mapScale + offsetX, z * mapScale + offsetY, 7, 'red');
+                    } else if (gameState.occupiedSlots.has(slotKey)) {
+                        drawDot(ctx, x * mapScale + offsetX, z * mapScale + offsetY, 5, inFemaleArea ? 'magenta' : 'blue');
+                    } else {
+                        drawDot(ctx, x * mapScale + offsetX, z * mapScale + offsetY, 3, '#555'); // 空席
+                    }
+                }
+             }
+             
+             // 障害物（柱）
+             gameState.venueData.obstacles.forEach(obs => {
+                 ctx.fillStyle = '#222';
+                 ctx.fillRect((obs.x - obs.w/2) * mapScale + offsetX, (obs.z - obs.d/2) * mapScale + offsetY, obs.w * mapScale, obs.d * mapScale);
+             });
+        }
+        
+        function drawDot(ctx, x, y, r, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI*2);
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+
+    </script>
+</body>
+</html>
